@@ -53,6 +53,7 @@ async function build() {
     const paths = await packager({
       dir: source, out: resolve(__dirname, 'dist'), overwrite: true,
       name: 'RepetitorLM', asar: false, platform: 'darwin', arch: 'arm64',
+      icon: join(__dirname, 'RepetitorLM.icns'),
       appBundleId: 'com.gomons.repetitorlm', electronVersion: require('electron/package.json').version
     });
     for (const path of paths) {
