@@ -38,13 +38,34 @@ test('word lookup distinguishes homographs using the local sentence', async () =
  assert.notEqual(calls[0].content, calls.findLast(call => call.task === 'word_base').content);
  const translations = calls.filter(call => call.task === 'word_translation');
  assert.deepEqual(translations.map(call => call.content), [
-  'Word: saw\nAnalyzed sentence: She saw a bird.\nDictionary form: see',
-  'Word: saw\nAnalyzed sentence: The saw was rusty.\nDictionary form: saw'
+  'Dictionary headword: see\n\nContext for sense selection only:\nWord: saw\nAnalyzed sentence: She saw a bird.',
+  'Dictionary headword: saw\n\nContext for sense selection only:\nWord: saw\nAnalyzed sentence: The saw was rusty.'
  ]);
  assert.ok(calls.every(call => !call.content.includes('Unrelated original text')));
  assert.deepEqual(nodes.map(node => node.wordResult.translation), ['видеть', 'пила']);
  assert.equal(calls.filter(call=>call.task==='word_explanation').length,3);
  assert.equal(nodes[1].wordResult.definition,'Режущий инструмент с зубьями.');
+});
+
+test('word popup requests distinct translations for a headword and its inflected form', async()=>{
+ const calls=[];
+ const responses={word_base:'be',word_translation:'быть',word_explanation:'Служит для выражения состояния.',word_form_explanation:'Вспомогательный глагол в прошедшем времени.',word_form_translation:'были'};
+ const ctx=vm.createContext({
+  config,t:String,translationWords:word=>[word],formatWord:()=>'',libraryText:(_,english)=>english,
+  ask:async (_,task,messages,signal,publish,format,validate)=>{
+   calls.push([task,messages[1].content]);
+   const text=responses[task];
+   validate?.(text);
+   return text;
+  }
+ });
+ vm.runInContext(app.slice(app.indexOf('class LexicalExplanationError'),app.indexOf('const phraseSchema=')),ctx);
+ const node={input:'were',context:'We were already planning to cancel.',inputLanguage:'English',explanationLanguage:'Russian',separateForm:true};
+ await ctx.buildWords(node,new AbortController().signal,()=>true,()=>{});
+ assert.match(calls.find(([task])=>task==='word_translation')[1],/^Dictionary headword: be/);
+ assert.match(calls.find(([task])=>task==='word_form_translation')[1],/^Translate this form: were/);
+ assert.equal(node.wordResult.translation,'быть');
+ assert.equal(node.wordResult.formTranslation,'были');
 });
 
 function setupGrammar(ask){

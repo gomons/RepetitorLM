@@ -695,7 +695,73 @@ function wordContext(n,word){
  const sentence=n.input===word?n.context?.trim()||n.input:n.input;
  return 'Word: '+word+'\nAnalyzed sentence: '+sentence;
 }
-async function buildWords(n,signal,active,publish){let language=n.inputLanguage;if(language==='auto'){language=(await ask(n,'language',[{role:'system',content:config.tasks.language.prompt},{role:'user',content:n.input}],signal)).trim()}if(!active())return;n.sameLanguage=language.trim().toLowerCase()===n.explanationLanguage.toLowerCase();const words=translationWords(n.input),items=new Array(words.length);let next=0;const update=()=>publish('| '+(n.sameLanguage?[15,16,18]:[15,16,17,18]).map(t).join(' | ')+' |\n'+(n.sameLanguage?'| --- | --- | --- |':'| --- | --- | --- | --- |')+'\n'+items.filter(Boolean).join('\n'));const prompt=task=>config.tasks[task].prompt.replaceAll('{{source_language}}',n.explanationLanguage).replaceAll('{{translation_language}}',language);const request=(task,text)=>ask(n,task,[{role:'system',content:prompt(task)},{role:'user',content:text}],signal);const worker=async()=>{while(active()&&next<words.length){const index=next++,word=words[index],data={base_form:'…',translation:'…'};let explanation='…',formExplanation='';const show=()=>{items[index]=formatWord(word,data,explanation,n.separateForm?'':formExplanation,({Russian:'Форма',English:'Form',Polish:'Forma'})[n.explanationLanguage]||'Form',n.sameLanguage);update()};try{data.base_form=(await request('word_base',wordContext(n,word))).trim();if(!active())return;show();if(!n.sameLanguage){data.translation=(await request('word_translation',wordContext(n,word)+'\nDictionary form: '+data.base_form)).trim();if(!active())return;show();}const equivalent=n.sameLanguage?data.base_form:data.translation;explanation=await askLexicalExplanation(n,'word_explanation',prompt('word_explanation'),wordContext(n,word)+'\nDictionary form: '+data.base_form+'\nAlready shown: '+equivalent,signal,undefined,text=>validateLexicalExplanation(text,equivalent,n.explanationLanguage));if(!active())return;show();if(data.base_form.normalize('NFKC').toLowerCase()!==word.normalize('NFKC').toLowerCase()) {try{formExplanation=await request('word_form_explanation',wordContext(n,word)+'\nBase form: '+data.base_form);}catch(e){if(!active())return;n.wordFailed=true;formExplanation=e.message;}if(!active())return;show();}n.wordResult={base:data.base_form,translation:n.sameLanguage?'':data.translation,definition:explanation,formExplanation};}catch(e){if(!active())return;n.wordFailed=true;explanation=e.message;show()}}};await Promise.all(Array.from({length:Math.min(words.length,Math.max(1,Math.min(8,Number(config.vocabulary_concurrency)||3)))},worker))}
+async function buildWords(n,signal,active,publish){
+ let language=n.inputLanguage;
+ if(language==='auto'){
+  language=(await ask(n,'language',[{role:'system',content:config.tasks.language.prompt},{role:'user',content:n.input}],signal)).trim();
+ }
+ if(!active())return;
+ n.sameLanguage=language.trim().toLowerCase()===n.explanationLanguage.toLowerCase();
+ const words=translationWords(n.input),items=new Array(words.length);
+ const headings=n.sameLanguage?[15,16,18]:[15,16,17,18];
+ const update=()=>publish('| '+headings.map(t).join(' | ')+' |\n| '+headings.map(()=>'---').join(' | ')+' |\n'+items.filter(Boolean).join('\n'));
+ const prompt=task=>config.tasks[task].prompt.replaceAll('{{source_language}}',n.explanationLanguage).replaceAll('{{translation_language}}',language);
+ const request=(task,text)=>ask(n,task,[{role:'system',content:prompt(task)},{role:'user',content:text}],signal);
+ const formLabel=({Russian:'Форма',English:'Form',Polish:'Forma'})[n.explanationLanguage]||'Form';
+ let next=0;
+ const worker=async()=>{
+  while(active()&&next<words.length){
+   const index=next++,word=words[index],context=wordContext(n,word);
+   const data={base_form:'…',translation:'…'};
+   let explanation='…',formExplanation='',formTranslation='';
+   const show=()=>{
+    items[index]=formatWord(word,data,explanation,n.separateForm?'':formExplanation,formLabel,n.sameLanguage);
+    update();
+   };
+   try{
+    data.base_form=(await request('word_base',context)).trim();
+    if(!active())return;
+    show();
+    const baseContext='Dictionary headword: '+data.base_form+'\n\nContext for sense selection only:\n'+context;
+    if(!n.sameLanguage){
+     data.translation=(await request('word_translation',baseContext)).trim();
+     if(!active())return;
+     show();
+    }
+    const equivalent=n.sameLanguage?data.base_form:data.translation;
+    explanation=await askLexicalExplanation(n,'word_explanation',prompt('word_explanation'),
+     baseContext+'\nAlready shown: '+equivalent,signal,undefined,
+     text=>validateLexicalExplanation(text,equivalent,n.explanationLanguage));
+    if(!active())return;
+    show();
+    if(data.base_form.normalize('NFKC').toLowerCase()!==word.normalize('NFKC').toLowerCase()){
+     const formContext=context+'\nBase form: '+data.base_form;
+     try{
+      formExplanation=await request('word_form_explanation',formContext);
+      if(!active())return;
+      if(n.separateForm&&!n.sameLanguage){
+       formTranslation=(await request('word_form_translation','Translate this form: '+word+'\n'+formContext)).trim();
+      }
+     }catch(error){
+      if(!active())return;
+      n.wordFailed=true;
+      formExplanation=error.message;
+     }
+     if(!active())return;
+     show();
+    }
+    n.wordResult={base:data.base_form,translation:n.sameLanguage?'':data.translation,definition:explanation,formExplanation,formTranslation};
+   }catch(error){
+    if(!active())return;
+    n.wordFailed=true;
+    explanation=error.message;
+    show();
+   }
+  }
+ };
+ const concurrency=Math.min(words.length,Math.max(1,Math.min(8,Number(config.vocabulary_concurrency)||3)));
+ await Promise.all(Array.from({length:concurrency},worker));
+}
 const phraseSchema={type:'object',properties:{phrases:{type:'array',items:{type:'string'}}},required:['phrases'],additionalProperties:false};
 const phraseExplanationSchema={type:'object',properties:{phrase:{type:'string'},translation:{type:'string'},explanation:{type:'string'}},required:['phrase','translation','explanation'],additionalProperties:false};
 function phraseTokens(text,language){
@@ -862,7 +928,7 @@ async function openWordPopup(parent,word,sentence,offset){
   const key=JSON.stringify([parent.language,base.explanationLanguage,kind,normalize(value),sentence]);
   const legacyKey=kind==='word'?JSON.stringify([parent.language,base.explanationLanguage,normalize(word),sentence]):null;
   return {key,legacyKey,word:value,translation,definition,language:parent.language,
-   explanationLanguage:base.explanationLanguage,sentence,context:kind==='phrase'?'':context,labels:[],kind};
+   explanationLanguage:base.explanationLanguage,sentence,context:kind==='form'?context:'',labels:[],kind};
  };
  const addControl=(host,item,ru,en)=>{
   const row=el('div','word-entry-actions');
@@ -906,19 +972,20 @@ async function openWordPopup(parent,word,sentence,offset){
      if(hasBaseDetail)details.querySelector('.word-detail')?.remove();
      details.prepend(el('h3','word-entry',libraryText('Слово','Word')+' · '+result.base));
     }
-    const explanation=details?.querySelector('.word-explanation');
-    if(explanation&&context.trim()){
-     explanation.before(el('blockquote','translation-original word-context-excerpt',context));
-    }
     addControl(wordSection,entry('word',result.base,result.translation,result.definition),'Слово','Word');
     if(result.formExplanation&&!vocabulary.wordFailed){
      const formSection=el('section','word-popup-section word-popup-form');
      const formBody=el('div','word-explanation');
      formBody.innerHTML=safeMarkdown(result.formExplanation);
      formSection.append(el('h3','word-entry',libraryText('Форма','Form')+' · '+word));
+     if(result.formTranslation){
+      const translation=el('div','word-detail');
+      translation.append(el('span','word-detail-label',t(17)+': '),result.formTranslation);
+      formSection.append(translation);
+     }
      if(context.trim())formSection.append(el('blockquote','translation-original word-context-excerpt',context));
      formSection.append(formBody);
-     const formEntry=entry('form',word,result.translation,result.formExplanation);
+     const formEntry=entry('form',word,result.formTranslation,result.formExplanation);
      formEntry.lemma=result.base;
      addControl(formSection,formEntry,'Форма','Form');
      popup.insertBefore(formSection,phraseSection);

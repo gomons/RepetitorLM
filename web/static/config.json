@@ -71,6 +71,11 @@
         "already shows a gloss; never output just that gloss or a synonym.",
         "For example, in Russian, last in at the last moment can be defined",
         "as «Такой, после которого в данном случае уже ничего не следует».",
+        "Define the Dictionary headword, even if the selected word is inflected.",
+        "Use the sentence to choose the sense, then write a standalone definition",
+        "with no citations, references to this sentence, or analysis of its tense.",
+        "For example, define be as a verb about existence, state or a grammatical",
+        "auxiliary, and leave the past tense of were for the form explanation.",
         "Define one meaning of the dictionary form, the sense supported by the",
         "sentence. Write one short definition in {{source_language}}. Leave",
         "out all other senses and do not list alternatives. Keep any short",
@@ -97,14 +102,25 @@
     },
     "word_translation": {
       "prompt": [
-        "Use the sentence to identify the selected {{translation_language}}",
-        "word’s sense and part of speech. Translate its dictionary form into",
-        "{{source_language}} in that sense. Return one short dictionary",
-        "equivalent with the same part of speech. Use the dictionary form for",
-        "the answer and the sentence to decide its meaning, not a more common",
-        "sense taken in isolation. For a word within an idiom, translate the",
-        "individual lexeme in the closest compatible sense; do not give the",
-        "meaning of the full expression. Return only the equivalent."
+        "Translate the Dictionary headword into {{source_language}} as a dictionary entry.",
+        "Use the context only to choose its sense and part of speech.",
+        "Return the equivalent in its dictionary form. For verbs use the infinitive",
+        "if the destination language has one. Do not copy any tense, person, number",
+        "or case from the selected surface word. For example, when translating to",
+        "Russian, headword be in We were planning becomes быть.",
+        "Return only the short equivalent, without labels or Markdown."
+      ],
+      "request": {}
+    },
+    "word_form_translation": {
+      "prompt": [
+        "Translate the exact surface word marked Translate this form into {{source_language}}.",
+        "Use the sentence to resolve the meaning and retain tense, person, number",
+        "or case where the destination language expresses them. Keep the answer",
+        "to the word alone as a form-level gloss. For example, were in We were",
+        "planning has the Russian form gloss были, even if the natural translation",
+        "of the whole construction omits that auxiliary. Return only the form gloss",
+        "without labels or Markdown."
       ],
       "request": {}
     },
@@ -112,7 +128,13 @@
       "prompt": [
         "Explain how the supplied {{translation_language}} word is inflected",
         "relative to its base form and what that form conveys in the analyzed",
-        "sentence. Mention only relevant features, such as tense, number,",
+        "sentence. Explain the form's role with the surrounding words when relevant.",
+        "If it is an auxiliary, distinguish its own inflection from the tense or",
+        "aspect of the whole construction. For example, in we were planning,",
+        "were is the past form of be with we, while were planning is Past Continuous.",
+        "Use the English tense name for that construction rather than equating it",
+        "with an aspect in the explanation language. Mention only relevant features,",
+        "such as tense, number,",
         "case, or aspect. Do not infer tense from an isolated ending when the",
         "full construction determines it. If the proposed base form is",
         "unrelated, say so instead of inventing a relationship. Write in",
