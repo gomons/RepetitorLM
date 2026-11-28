@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>RepetitorLM</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>RepetitorLM <span class="app-version">0.1.0</span> <span id="appModel" class="app-model"></span></h1>
+      <div class="toolbar"></div>
+    </header>
+    <dialog id="settingsDialog" class="word-popup settings-dialog"
+            aria-labelledby="settingsTitle">
+      <div id="settingsHeading" class="word-popup-heading">
+        <h2 id="settingsTitle">Settings</h2>
+      </div>
+      <div id="settingsBody" class="settings-body">
+      <label><span id="uiLabel">App language</span><select id="uiLanguage"><option value="Russian">Русский</option><option value="English">English</option><option value="Polish">Polski</option></select></label>
+      </div>
+    </dialog>
+    <main>
+      <section id="setupStatus" class="panel setup-status" role="status" hidden></section>
+      <section class="panel">
+        <div class="panel-heading">
+          <h2 id="originalTitle">Original</h2>
+          <span id="detectedLanguage" aria-live="polite"></span>
+        </div>
+        <textarea
+          id="source"
+          aria-label="Source text"
+          placeholder="Type or paste your text…"
+        ></textarea>
+        <div class="footer">
+          <button
+            id="copySource"
+            class="icon-button"
+            title="Copy source"
+            aria-label="Copy source"
+          >
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="8" y="8" width="12" height="12" rx="2" />
+              <path d="M16 8V4H4v12h4" />
+            </svg></button
+          ><button
+            id="clearSource"
+            class="icon-button"
+            title="Clear source"
+            aria-label="Clear source"
+          >
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m3 15 10-11 8 8-7 8H8l-5-5ZM8 10l9 7M14 20h7" />
+            </svg></button
+          >
+
+          <form id="sourceRefinement" class="translation-refinement source-refinement"><input id="translationInstruction" type="text" autocomplete="off"><button class="action-button refinement-submit" id="translate" type="submit" disabled>Translate</button></form>
+        </div>
+        <span id="translationStatus" role="status"></span>
+      </section>
+      <div id="branches"></div>
+    </main>
+    <script src="/marked.min.js"></script>
+    <script src="/purify.min.js"></script>
+    <script src="/common.js"></script>
+    <script src="/stream.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>

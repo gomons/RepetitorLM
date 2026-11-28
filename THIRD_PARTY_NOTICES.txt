@@ -1,0 +1,19 @@
+Bundled browser libraries
+
+web/static/marked.min.js
+Marked 15.0.12 — MIT
+Copyright (c) 2018+, MarkedJS
+Copyright (c) 2011-2018, Christopher Jeffrey
+The upstream license file also includes the Markdown attribution and terms.
+Full notices and terms: licenses/marked-LICENSE.md
+Source: https://github.com/markedjs/marked/tree/v15.0.12
+
+web/static/purify.min.js
+DOMPurify 3.2.6 — Apache-2.0 OR MPL-2.0
+Copyright 2025 Dr.-Ing. Mario Heiderich, Cure53
+RepetitorLM redistributes this unmodified bundle under the Apache-2.0 option.
+Full notices and both upstream license options: licenses/DOMPurify-LICENSE.txt
+Source: https://github.com/cure53/DOMPurify/tree/3.2.6
+
+The original copyright headers are retained in both bundles.
+Ollama and model weights are installed separately and are not bundled.

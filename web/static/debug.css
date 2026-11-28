@@ -1,0 +1,250 @@
+:root {
+  color-scheme: dark;
+  font: 15px system-ui;
+  background: #13171d;
+  color: #e4e8ef;
+}
+body {
+  max-width: 1500px;
+  margin: 32px auto;
+  padding: 0 24px;
+}
+h1 {
+  font-size: 26px;
+  margin-bottom: 6px;
+}
+p,
+.muted {
+  color: #99a5b6;
+}
+main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+section {
+  background: #1c222c;
+  border: 1px solid #343e4d;
+  border-radius: 12px;
+  padding: 20px;
+}
+label {
+  display: block;
+  margin: 14px 0 6px;
+}
+select,
+input,
+textarea,
+button {
+  font: inherit;
+  background: #111720;
+  color: inherit;
+  border: 1px solid #414e61;
+  border-radius: 6px;
+  padding: 10px;
+  box-sizing: border-box;
+}
+textarea {
+  width: 100%;
+  resize: vertical;
+  font:
+    14px/1.5 ui-monospace,
+    monospace;
+}
+select {
+  max-width: 100%;
+}
+button {
+  cursor: pointer;
+}
+button:hover {
+  border-color: #e5b45a;
+}
+button.primary {
+  background: #e5b45a;
+  color: #171b22;
+  border-color: #e5b45a;
+  font-weight: 650;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.row label {
+  margin: 0;
+}
+input[type="number"] {
+  width: 95px;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    14px/1.6 ui-monospace,
+    monospace;
+  max-height: 65vh;
+  overflow: auto;
+}
+#status {
+  margin: 16px 0;
+  color: #e5b45a;
+}
+details {
+  margin-top: 16px;
+}
+summary {
+  cursor: pointer;
+}
+#body {
+  min-height: 310px;
+}
+small {
+  color: #99a5b6;
+}
+.message {
+  margin-top: 12px;
+}
+.message select {
+  margin-bottom: 5px;
+}
+@media (max-width: 900px) {
+  main {
+    grid-template-columns: 1fr;
+  }
+}
+
+[hidden] {
+  display: none !important;
+}
+section {
+  min-width: 0;
+}
+.card {
+  border: 1px solid #384455;
+  border-radius: 8px;
+  padding: 16px;
+  margin: 16px 0;
+  background: #171d26;
+}
+.card h3 {
+  margin: 0 0 12px;
+  color: #e5b45a;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.markdown {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.markdown p {
+  color: inherit;
+}
+.markdown pre {
+  background: #0e141c;
+  padding: 12px;
+  border-radius: 6px;
+  white-space: pre;
+  overflow: auto;
+}
+.markdown code {
+  background: #0e141c;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+.markdown pre code {
+  padding: 0;
+}
+.markdown blockquote {
+  border-left: 3px solid #e5b45a;
+  margin-left: 0;
+  padding-left: 16px;
+  color: #b3bed0;
+}
+.markdown table {
+  border-collapse: collapse;
+  display: block;
+  overflow: auto;
+}
+.markdown td,
+.markdown th {
+  border: 1px solid #414e61;
+  padding: 8px 12px;
+}
+.markdown a {
+  color: #9ecaff;
+}
+.markdown li {
+  margin: 6px 0;
+}
+.json-tree {
+  font:
+    13px/1.7 ui-monospace,
+    monospace;
+  max-height: 60vh;
+  overflow: auto;
+}
+.json-tree details {
+  margin: 2px 0 2px 16px;
+}
+.json-tree summary {
+  overflow-wrap: anywhere;
+}
+.json-leaf {
+  margin-left: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.key {
+  color: #9ecaff;
+}
+.string {
+  color: #b6d78c;
+}
+.number,
+.boolean {
+  color: #e5b45a;
+}
+.null {
+  color: #b3a1dd;
+}
+mark {
+  background: #e5b45a;
+  color: #10151b;
+}
+.viewer-bar {
+  margin: 12px 0;
+}
+.viewer-bar input {
+  flex: 1;
+  min-width: 120px;
+}
+.badge {
+  background: #303a49;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.json-tree small {
+  font-family: system-ui;
+}
+.raw-text {
+  white-space: pre-wrap;
+  font:
+    14px/1.6 ui-monospace,
+    monospace;
+}
+
+/* Separate submission controls from the collapsible JSON editor. */
+.request-actions {
+  margin-top: 20px;
+}
+.request-actions #stop {
+  margin-inline-start: auto;
+}

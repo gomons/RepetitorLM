@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>RepetitorLM · Debug</title>
+  <link rel="stylesheet" href="/debug.css" />
+  <nav><a href="/">Translator</a> · <b>Debug</b></nav>
+  <h1>Request lab</h1>
+  <p>
+    Local requests · localhost:11434 · No automatic retries or hidden prompts
+  </p>
+  <main>
+    <section>
+      <h2>Request</h2>
+      <label>Protocol / endpoint</label
+      ><select id="endpoint">
+        <option value="/api/chat">Ollama · Chat</option>
+        <option value="/api/generate">Ollama · Generate / raw prompt</option>
+        <option value="/v1/chat/completions">
+          OpenAI-compatible · Chat completions
+        </option>
+        <option value="/v1/completions">OpenAI-compatible · Completions</option>
+        <option value="/api/show">Ollama · Model information</option>
+        <option value="/api/embed">Ollama · Embeddings</option>
+      </select>
+      <label>Model</label>
+      <div class="row">
+        <select id="model"></select
+        ><button id="refresh">Refresh</button>
+      </div>
+      <details open>
+        <summary>Messages</summary>
+        <div id="messages"></div>
+        <button id="add" style="margin-top: 8px">+ Message</button>
+        <div id="promptArea" hidden>
+          <label>Prompt</label
+          ><textarea id="prompt" rows="5">
+Explain the difference between “ate” and “finished eating”.</textarea
+          >
+        </div>
+        <div class="row" style="margin-top: 16px">
+          <label
+            >Temperature
+            <input
+              id="temp"
+              type="number"
+              value="0.2"
+              step="0.1"
+              min="0" /></label
+          ><label
+            >Max tokens
+            <input id="tokens" type="number" value="512" min="1" /></label
+          ><label><input id="stream" type="checkbox" checked /> Stream</label
+          ><label id="thinkLabel"
+            ><input id="think" type="checkbox" /> Thinking</label
+          >
+        </div>
+        <label id="rawLabel" hidden
+          ><input id="raw" type="checkbox" /> Raw prompt: bypass Ollama's prompt
+          template</label
+        >
+        <p>
+          <small>Messages and options update the JSON automatically.</small>
+        </p>
+      </details>
+      <details>
+        <summary>JSON editor</summary>
+        <label>Raw JSON request body</label
+        ><textarea id="body" spellcheck="false"></textarea>
+        <div class="row">
+          <button id="format">Format</button
+          ><button id="copyRequest">Copy JSON</button>
+        </div>
+      </details>
+      <div class="row request-actions">
+        <button id="send" class="primary">Send</button
+        ><button id="stop" disabled>Stop</button>
+      </div>
+    </section>
+    <section>
+      <h2>Response</h2>
+      <div id="status">Ready</div>
+      <div class="row">
+        <label
+          ><input id="markdownToggle" type="checkbox" checked /> Render
+          Markdown</label
+        ><button id="copyText">Copy answer</button>
+      </div>
+      <div class="card">
+        <h3>Assistant answer</h3>
+        <div id="text" class="markdown"></div>
+      </div>
+      <details id="thoughts" class="card" hidden>
+        <summary>Thinking · model reasoning</summary>
+        <div id="thinking" class="markdown"></div>
+      </details>
+      <details id="toolPanel" class="card" hidden open>
+        <summary>Tool calls · not executed</summary>
+        <div id="toolTree" class="json-tree"></div>
+      </details>
+      <details class="card">
+        <summary>JSON response · search & inspect</summary>
+        <div class="row viewer-bar">
+          <select id="jsonMode">
+            <option value="tree">JSON tree</option>
+            <option value="pretty">Formatted JSON</option>
+            <option value="raw">Raw response</option></select
+          ><input
+            id="search"
+            placeholder="Search keys and values…"
+            aria-label="Search response"
+          /><span id="matches" class="badge"></span>
+        </div>
+        <div class="row">
+          <button id="expand">Expand all</button
+          ><button id="collapse">Collapse all</button
+          ><button id="copyResponse">Copy raw response</button>
+        </div>
+        <p>
+          <small
+            >Streams are shown as separate events. The raw response is preserved
+            exactly.</small
+          >
+        </p>
+        <div id="jsonTree" class="json-tree"></div>
+        <pre id="jsonPretty" hidden></pre>
+        <pre id="response" hidden></pre>
+      </details>
+    </section>
+  </main>
+  <script src="/marked.min.js"></script>
+  <script src="/purify.min.js"></script>
+  <script src="/common.js"></script>
+  <script src="/debug.js"></script>
+</html>
