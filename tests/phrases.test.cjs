@@ -31,9 +31,14 @@ test('empty extraction stays empty', () => {
 function pipeline(ask) {
   const sandbox = vm.createContext({
     Intl, config: { tasks: { phrase_extraction: { prompt: '{{text_language}}' }, phrase_explanation: { prompt: '{{explanation_language}}' } } },
-    languageLocales: {}, ask, lexicalLabels: () => ['Words', 'Phrases', 'Phrase', 'No phrases'], t: i => i === 17 ? 'Translation' : 'Explanation',
+    languageLocales: {}, libraryText: (_, english) => english,
+    ask: async (node, task, messages, signal, publish, format, validate) => {
+      const result = await ask(node, task, messages);
+      validate?.(result);
+      return result;
+    }, lexicalLabels: () => ['Words', 'Phrases', 'Phrase', 'No phrases'], t: i => i === 17 ? 'Translation' : 'Explanation',
   });
-  vm.runInContext(app.slice(app.indexOf('function tableCell('), app.indexOf('function markdownTableCell(')) + app.slice(app.indexOf('const phraseSchema='), app.indexOf('function resizeSource(')), sandbox);
+  vm.runInContext(app.slice(app.indexOf('function tableCell('), app.indexOf('function markdownTableCell(')) + app.slice(app.indexOf('class LexicalExplanationError'), app.indexOf('function wordContext(')) + app.slice(app.indexOf('const phraseSchema='), app.indexOf('function resizeSource(')), sandbox);
   return sandbox;
 }
 test('extracts once, then processes only distinct multiword candidates separately', async () => {
@@ -41,7 +46,7 @@ test('extracts once, then processes only distinct multiword candidates separatel
   const ctx = pipeline(async (node, task, messages) => {
     requests.push({ task, messages });
     if (task === 'phrase_extraction') return JSON.stringify({ phrases: ['She', 'gave up', 'broke the ice', 'GAVE UP'] });
-    return JSON.stringify({ phrase: requests.length === 2 ? 'give up' : 'break the ice', translation: 'Translation', explanation: 'Meaning' });
+    return JSON.stringify({ phrase: requests.length === 2 ? 'give up' : 'break the ice', translation: 'Translation', explanation: 'Разъяснение смысла.' });
   });
   const node = { input: 'She gave up and broke the ice.', inputLanguage: 'English', explanationLanguage: 'Russian' };
   await ctx.buildPhrases(node, undefined, () => true, text => output.push(text));
@@ -52,8 +57,21 @@ test('extracts once, then processes only distinct multiword candidates separatel
   assert.equal(output.length, 2);
 });
 test('also discards single words returned by the normalization stage', async () => {
-  const ctx = pipeline(async (node, task) => JSON.stringify(task === 'phrase_extraction' ? { phrases: ['gave up'] } : { phrase: 'surrender', translation: 'сдаться', explanation: 'Meaning' }));
+  const ctx = pipeline(async (node, task) => JSON.stringify(task === 'phrase_extraction' ? { phrases: ['gave up'] } : { phrase: 'surrender', translation: 'сдаться', explanation: 'Разъяснение смысла.' }));
   const output = [];
   await ctx.buildPhrases({ input: 'She gave up.', inputLanguage: 'English', explanationLanguage: 'Russian' }, undefined, () => true, text => output.push(text));
   assert.deepEqual(output, ['No phrases']);
+});
+
+test('retries a phrase explanation in the interface language', async () => {
+  let attempts = 0;
+  const ctx = pipeline(async (node, task) => {
+    if (task === 'phrase_extraction') return JSON.stringify({ phrases: ['at the last moment'] });
+    const explanation = ++attempts === 1 ? 'Just before it was too late.' : 'Незадолго до того, как стало бы поздно.';
+    return JSON.stringify({ phrase: 'at the last moment', translation: 'в последний момент', explanation });
+  });
+  const node = { input: 'We changed our minds at the last moment.', inputLanguage: 'English', explanationLanguage: 'Russian' };
+  await ctx.buildPhrases(node, undefined, () => true, () => {});
+  assert.equal(attempts, 2);
+  assert.equal(node.phrases[0].explanation, 'Незадолго до того, как стало бы поздно.');
 });

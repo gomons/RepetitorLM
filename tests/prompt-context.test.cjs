@@ -12,18 +12,22 @@ for (const task of Object.values(config.tasks)) task.prompt = task.prompt.join('
 test('word lookup distinguishes homographs using the local sentence', async () => {
  const calls = [];
  const ctx = vm.createContext({
-  config, t: String, translationWords: word => [word], formatWord: () => '',
-  ask: async (_, task, messages) => {
+  config, t: String, libraryText: (_, english) => english, translationWords: word => [word], formatWord: () => '',
+  ask: async (_, task, messages, signal, publish, format, validate) => {
    const content = messages[1].content;
    calls.push({ task, content });
    const tool = content.includes('The saw was rusty.');
    if (task === 'word_base') return tool ? 'saw' : 'see';
    if (task === 'word_translation') return tool ? 'пила' : 'видеть';
-   if (task === 'word_explanation') return 'Definition';
+   if (task === 'word_explanation') {
+    const result = messages[0].content.includes('A translation alone') ? 'Режущий инструмент с зубьями.' : tool ? 'пила' : 'Воспринимать предметы зрением.';
+    validate(result);
+    return result;
+   }
    return 'Inflection';
   }
  });
- vm.runInContext(app.slice(app.indexOf('function wordContext('), app.indexOf('const phraseSchema=')), ctx);
+ vm.runInContext(app.slice(app.indexOf('class LexicalExplanationError'), app.indexOf('const phraseSchema=')), ctx);
  const nodes = ['She saw a bird.', 'The saw was rusty.'].map(context => ({
   input: 'saw', context, source: 'Unrelated original text', inputLanguage: 'English',
   explanationLanguage: 'Russian'
@@ -39,6 +43,8 @@ test('word lookup distinguishes homographs using the local sentence', async () =
  ]);
  assert.ok(calls.every(call => !call.content.includes('Unrelated original text')));
  assert.deepEqual(nodes.map(node => node.wordResult.translation), ['видеть', 'пила']);
+ assert.equal(calls.filter(call=>call.task==='word_explanation').length,3);
+ assert.equal(nodes[1].wordResult.definition,'Режущий инструмент с зубьями.');
 });
 
 function setupGrammar(ask){

@@ -66,6 +66,11 @@
     },
     "word_explanation": {
       "prompt": [
+        "Write a complete, short dictionary definition in {{source_language}}.",
+        "Tell the reader what the word means in this context. The interface",
+        "already shows a gloss; never output just that gloss or a synonym.",
+        "For example, in Russian, last in at the last moment can be defined",
+        "as «Такой, после которого в данном случае уже ничего не следует».",
         "Define one meaning of the dictionary form, the sense supported by the",
         "sentence. Write one short definition in {{source_language}}. Leave",
         "out all other senses and do not list alternatives. Keep any short",
@@ -214,6 +219,9 @@
     },
     "phrase_explanation": {
       "prompt": [
+        "The interface language is {{explanation_language}}. Write every",
+        "word of the explanation in {{explanation_language}}, except brief",
+        "quotations if needed. Keep the expression itself in {{text_language}}.",
         "Analyze only the supplied multiword expression from the",
         "{{text_language}} sentence. Normalize it into a natural dictionary or",
         "citation form in {{text_language}} (for example, restore the base",

@@ -671,11 +671,31 @@ function formatWord(word, data, explanation = "…", formExplanation = "", formL
   if (formExplanation) cells[cells.length-1] += `<br><br><strong>${tableCell(formLabel)}:</strong> ${markdownTableCell(formExplanation)}`;
   return `| ${cells.join(" | ")} |`;
 }
+class LexicalExplanationError extends Error {}
+function validateLexicalExplanation(text, translation, language){
+ const normalize=value=>value.normalize('NFKC').toLowerCase().match(/\p{L}+/gu)?.join(' ')||'';
+ const explanation=normalize(text);
+ if(explanation.split(' ').length<2||explanation===normalize(translation))
+  throw new LexicalExplanationError(libraryText('Модель не дала определения.','The model did not provide a definition.'));
+ const cyrillic=(text.match(/\p{Script=Cyrillic}/gu)||[]).length;
+ const latin=(text.match(/\p{Script=Latin}/gu)||[]).length;
+ if((language==='Russian'&&cyrillic<=latin)||(['English','Polish'].includes(language)&&latin<=cyrillic))
+  throw new LexicalExplanationError(libraryText('Модель ответила на другом языке.','The model answered in a different language.'));
+}
+async function askLexicalExplanation(n,task,prompt,text,signal,format,validate){
+ const send=(system)=>ask(n,task,[{role:'system',content:system},{role:'user',content:text}],signal,()=>{},format,validate);
+ try{return await send(prompt);}
+ catch(error){
+  if(!(error instanceof LexicalExplanationError))throw error;
+  return send(prompt+'\n\nWrite the definition as a complete sentence in '+n.explanationLanguage+
+   '. Explain what it means in your own words. A translation alone is not a definition.');
+ }
+}
 function wordContext(n,word){
  const sentence=n.input===word?n.context?.trim()||n.input:n.input;
  return 'Word: '+word+'\nAnalyzed sentence: '+sentence;
 }
-async function buildWords(n,signal,active,publish){let language=n.inputLanguage;if(language==='auto'){language=(await ask(n,'language',[{role:'system',content:config.tasks.language.prompt},{role:'user',content:n.input}],signal)).trim()}if(!active())return;n.sameLanguage=language.trim().toLowerCase()===n.explanationLanguage.toLowerCase();const words=translationWords(n.input),items=new Array(words.length);let next=0;const update=()=>publish('| '+(n.sameLanguage?[15,16,18]:[15,16,17,18]).map(t).join(' | ')+' |\n'+(n.sameLanguage?'| --- | --- | --- |':'| --- | --- | --- | --- |')+'\n'+items.filter(Boolean).join('\n'));const request=(task,text)=>ask(n,task,[{role:'system',content:config.tasks[task].prompt.replaceAll('{{source_language}}',n.explanationLanguage).replaceAll('{{translation_language}}',language)},{role:'user',content:text}],signal);const worker=async()=>{while(active()&&next<words.length){const index=next++,word=words[index],data={base_form:'…',translation:'…'};let explanation='…',formExplanation='';const show=()=>{items[index]=formatWord(word,data,explanation,n.separateForm?'':formExplanation,({Russian:'Форма',English:'Form',Polish:'Forma'})[n.explanationLanguage]||'Form',n.sameLanguage);update()};try{data.base_form=(await request('word_base',wordContext(n,word))).trim();if(!active())return;show();if(!n.sameLanguage){data.translation=(await request('word_translation',wordContext(n,word)+'\nDictionary form: '+data.base_form)).trim();if(!active())return;show();}explanation=await request('word_explanation',wordContext(n,word)+'\nDictionary form: '+data.base_form);if(!active())return;show();if(data.base_form.normalize('NFKC').toLowerCase()!==word.normalize('NFKC').toLowerCase()) {try{formExplanation=await request('word_form_explanation',wordContext(n,word)+'\nBase form: '+data.base_form);}catch(e){if(!active())return;n.wordFailed=true;formExplanation=e.message;}if(!active())return;show();}n.wordResult={base:data.base_form,translation:n.sameLanguage?'':data.translation,definition:explanation,formExplanation};}catch(e){if(!active())return;n.wordFailed=true;explanation=e.message;show()}}};await Promise.all(Array.from({length:Math.min(words.length,Math.max(1,Math.min(8,Number(config.vocabulary_concurrency)||3)))},worker))}
+async function buildWords(n,signal,active,publish){let language=n.inputLanguage;if(language==='auto'){language=(await ask(n,'language',[{role:'system',content:config.tasks.language.prompt},{role:'user',content:n.input}],signal)).trim()}if(!active())return;n.sameLanguage=language.trim().toLowerCase()===n.explanationLanguage.toLowerCase();const words=translationWords(n.input),items=new Array(words.length);let next=0;const update=()=>publish('| '+(n.sameLanguage?[15,16,18]:[15,16,17,18]).map(t).join(' | ')+' |\n'+(n.sameLanguage?'| --- | --- | --- |':'| --- | --- | --- | --- |')+'\n'+items.filter(Boolean).join('\n'));const prompt=task=>config.tasks[task].prompt.replaceAll('{{source_language}}',n.explanationLanguage).replaceAll('{{translation_language}}',language);const request=(task,text)=>ask(n,task,[{role:'system',content:prompt(task)},{role:'user',content:text}],signal);const worker=async()=>{while(active()&&next<words.length){const index=next++,word=words[index],data={base_form:'…',translation:'…'};let explanation='…',formExplanation='';const show=()=>{items[index]=formatWord(word,data,explanation,n.separateForm?'':formExplanation,({Russian:'Форма',English:'Form',Polish:'Forma'})[n.explanationLanguage]||'Form',n.sameLanguage);update()};try{data.base_form=(await request('word_base',wordContext(n,word))).trim();if(!active())return;show();if(!n.sameLanguage){data.translation=(await request('word_translation',wordContext(n,word)+'\nDictionary form: '+data.base_form)).trim();if(!active())return;show();}const equivalent=n.sameLanguage?data.base_form:data.translation;explanation=await askLexicalExplanation(n,'word_explanation',prompt('word_explanation'),wordContext(n,word)+'\nDictionary form: '+data.base_form+'\nAlready shown: '+equivalent,signal,undefined,text=>validateLexicalExplanation(text,equivalent,n.explanationLanguage));if(!active())return;show();if(data.base_form.normalize('NFKC').toLowerCase()!==word.normalize('NFKC').toLowerCase()) {try{formExplanation=await request('word_form_explanation',wordContext(n,word)+'\nBase form: '+data.base_form);}catch(e){if(!active())return;n.wordFailed=true;formExplanation=e.message;}if(!active())return;show();}n.wordResult={base:data.base_form,translation:n.sameLanguage?'':data.translation,definition:explanation,formExplanation};}catch(e){if(!active())return;n.wordFailed=true;explanation=e.message;show()}}};await Promise.all(Array.from({length:Math.min(words.length,Math.max(1,Math.min(8,Number(config.vocabulary_concurrency)||3)))},worker))}
 const phraseSchema={type:'object',properties:{phrases:{type:'array',items:{type:'string'}}},required:['phrases'],additionalProperties:false};
 const phraseExplanationSchema={type:'object',properties:{phrase:{type:'string'},translation:{type:'string'},explanation:{type:'string'}},required:['phrase','translation','explanation'],additionalProperties:false};
 function phraseTokens(text,language){
@@ -712,10 +732,15 @@ async function buildPhrases(n,signal,active,publish){
  const seen=new Set();
  for(const candidate of candidates){
   if(!active())return;
-  const answer=await ask(n,'phrase_explanation',[{role:'system',content:prompt('phrase_explanation')},{role:'user',content:'Expression to analyze:\n'+candidate+'\n\n'+context}],signal,()=>{},phraseExplanationSchema);
+  let item;
+  await askLexicalExplanation(n,'phrase_explanation',prompt('phrase_explanation'),
+   'Expression to analyze:\n'+candidate+'\n\n'+context,signal,phraseExplanationSchema,answer=>{
+    item=JSON.parse(answer);
+    if(!item||typeof item.phrase!=='string'||typeof item.translation!=='string'||typeof item.explanation!=='string')
+     throw Error('Invalid phrase explanation.');
+    validateLexicalExplanation(item.explanation,item.translation,n.explanationLanguage);
+   });
   if(!active())return;
-  const item=JSON.parse(answer);
-  if(!item||typeof item.phrase!=='string'||typeof item.translation!=='string'||typeof item.explanation!=='string'||!item.explanation.trim())throw Error('Invalid phrase explanation.');
   const tokens=phraseTokens(item.phrase,language),key=tokens.join('\u0000');
   if(tokens.length<2||seen.has(key))continue;
   seen.add(key);
