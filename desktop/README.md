@@ -20,7 +20,6 @@ See the [model card](https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf)
 ## GitHub Actions
 
 A push to `main` builds and publishes a ZIP for Apple Silicon in
-[GitHub Releases](https://github.com/gomons/RepetitorLM/releases). The first
-desktop release is `v0.2.0`. Each additional first-parent commit on `main`
-increments the patch version. A push containing several commits releases
+[GitHub Releases](https://github.com/gomons/RepetitorLM/releases). Versioning starts at
+`0.2.0`. Each additional first-parent commit on `main` increments the patch version. A push containing several commits releases
 the version of the pushed tip.

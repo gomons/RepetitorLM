@@ -47,8 +47,8 @@ jobs:
         run: |
           bundle=desktop/dist/RepetitorLM-darwin-arm64/RepetitorLM.app
           archive="desktop/dist/RepetitorLM-${VERSION}-macOS-arm64.zip"
-          lipo -verify_arch arm64 "$bundle/Contents/MacOS/RepetitorLM"
-          lipo -verify_arch arm64 "$bundle/Contents/Resources/app/engine/llama-server"
+          lipo "$bundle/Contents/MacOS/RepetitorLM" -verify_arch arm64
+          lipo "$bundle/Contents/Resources/app/engine/llama-server" -verify_arch arm64
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$bundle/Contents/Info.plist")" = "$VERSION"
           ditto -c -k --keepParent "$bundle" "$archive"
           unzip -tq "$archive"
