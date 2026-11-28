@@ -1,13 +1,21 @@
 # RepetitorLM
 
-A local AI language tutor powered by Ollama. Translate text in a style you
+A local AI language tutor. Translate text in a style you
 choose, ask about its grammar, and click any word in the translation to
 see its meaning in context. Save words, forms, and expressions to a personal
 dictionary and export them as CSV.
 
 ![English original, casual Spanish translation, and a focused grammar explanation](docs/workspace.png)
 
-## Quick start
+## macOS app
+
+Download the Apple Silicon ZIP from [GitHub Releases](https://github.com/gomons/RepetitorLM/releases),
+unzip it, and move RepetitorLM.app to Applications. On first launch, the app
+asks before downloading the 7.0 GB model. The app includes its own inference
+engine and works offline once the model is installed. This build is not
+notarized by Apple.
+
+## Browser quick start
 
 You need Python 3.9+, Ollama 0.31.0+, and a modern browser with
 `Intl.Segmenter` support. The default model,

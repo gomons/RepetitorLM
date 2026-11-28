@@ -1,0 +1,17 @@
+{
+  "name": "repetitorlm",
+  "productName": "RepetitorLM",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Local language tutor for macOS",
+  "author": "Siarhei Homan",
+  "license": "MIT",
+  "main": "main.cjs",
+  "scripts": {
+    "build": "node build.cjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.5.0"
+  }
+}
