@@ -11,7 +11,7 @@ for (const task of Object.values(config.tasks)) task.prompt = task.prompt.join('
 const [, , model = config.defaults.model, ...selectedCases] = process.argv;
 let responses;
 const sandbox = vm.createContext({
- config, uiLanguage: 'Russian', t: String, runtime: new Map(), DOMException,
+ config, uiLanguage: 'Russian', t: String, libraryText: ru => ru, runtime: new Map(), DOMException,
  load: () => [], save() {},
  sentences: text => [...new Intl.Segmenter(undefined, {granularity:'sentence'}).segment(text)]
   .map(item => item.segment.trim()).filter(Boolean),
@@ -35,6 +35,7 @@ const range = (from, to) => {
  return app.slice(start,end);
 };
 vm.runInContext([
+ range('async function identifyLanguage(', 'function requestLanguage('),
  range('const llmResponseCache=', 'async function run(n,'),
  range('function translationWords(', 'const phraseSchema='),
  range('function lexicalLabels(', 'function openVocabulary('),

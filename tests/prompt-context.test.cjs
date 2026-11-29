@@ -69,7 +69,7 @@ test('word popup requests distinct translations for a headword and its inflected
 });
 
 function setupGrammar(ask){
- const ctx=vm.createContext({config,ask,sentences:text=>[text]});
+ const ctx=vm.createContext({config,ask,sentences:text=>[text],identifyLanguage:async()=> 'English',libraryText:(_,en)=>en});
  vm.runInContext(app.slice(app.indexOf('function tableCell('),app.indexOf('function markdownTableCell('))+
   app.slice(app.indexOf('function grammarMessages('),app.indexOf('async function checkInstructionScope('))+
   app.slice(app.indexOf('function wordAnalysisMode('),app.indexOf('const savedWords=')),ctx);
@@ -99,7 +99,7 @@ test('word-by-word mode preserves repeated and function words and builds Markdow
   assert.equal(format.properties.rows.items.properties.index.type,'integer');
   const rows=content.tokens.map(({index})=>({index,role:'role | label',translation:'слово'})).reverse();
   const result=JSON.stringify({rows});
-  validate(result);
+  await validate(result);
   return result;
  });
  const node={input:'It is what it is.',inputLanguage:'English',explanationLanguage:'Russian'};
@@ -112,4 +112,20 @@ test('word-by-word mode preserves repeated and function words and builds Markdow
  await ctx.buildGrammar({...node,instruction:'Explain every word and add a note about repetition.'},signal,()=>true,text=>{output=text;});
  assert.match(output,/A direct answer\./);
  assert.deepEqual(requests,['grammar_words','grammar_focused']);
+});
+
+test('grammar retries English prose under Russian quotations and publishes only valid Russian analysis',async()=>{
+ const prompts=[];
+ const ctx=setupGrammar(async (_,task,messages,signal,publish,format,validate)=>{
+  prompts.push(messages[0].content);
+  const value=prompts.length===1?'**Мы собирались** shows an intention.':'Глагол выражает намерение.';
+  await validate(value);
+  return value;
+ });
+ const published=[];
+ await ctx.buildGrammar({input:'Мы собирались уехать.',inputLanguage:'Russian',explanationLanguage:'English'},
+  new AbortController().signal,()=>true,text=>published.push(text));
+ assert.equal(prompts.length,2);
+ assert.match(prompts[1],/по-русски/);
+ assert.deepEqual(published,['## Предложение 1\n\nГлагол выражает намерение.']);
 });

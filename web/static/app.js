@@ -541,7 +541,7 @@ async function ask(n,task,messages,signal,onText=()=>{},format,validate){
  if(signal.aborted)throw new DOMException('Aborted','AbortError');
  if(!runtime.get(n.id)?.force&&llmResponseCache.has(key)){
   const text=llmResponseCache.get(key);
-  validate?.(text);
+  await validate?.(text);
   if(['translation','grammar','grammar_focused','grammar_words'].includes(task)&&text.trim())n.resultModel=body.model;
   onText(text);return text;
  }
@@ -550,7 +550,7 @@ async function ask(n,task,messages,signal,onText=()=>{},format,validate){
  const text=await readTranslationStream(response,onText);
  if(signal.aborted)throw new DOMException('Aborted','AbortError');
  if(['translation','grammar','grammar_focused','grammar_words'].includes(task)&&text.trim())n.resultModel=body.model;
- validate?.(text);
+ await validate?.(text);
  if(generation!==cacheGeneration)return text;
  llmResponseCache.set(key,text);
  while(llmResponseCache.size>500)llmResponseCache.delete(llmResponseCache.keys().next().value);
@@ -568,11 +568,13 @@ function translationMessages(n){
 function grammarMessages(n){
  const instruction=n.instruction?.trim();
  const task=instruction?'grammar_focused':'grammar';
- const prompt=config.tasks[task].prompt
+ const prompt=grammarOutputInstruction(n.inputLanguage)+config.tasks[task].prompt
   .replaceAll('{{text_language}}',n.inputLanguage)
   .replaceAll('{{app_language}}',n.explanationLanguage);
+ const englishNotes=!instruction&&n.inputLanguage==='English'
+  ? ' A regular English past-tense form does not agree in person or number. Explain emphatic do as emphasis.' : '';
  const content=instruction?JSON.stringify({sentence:n.input,grammarFocus:instruction}):n.input;
- return [{role:'system',content:prompt},{role:'user',content}];
+ return [{role:'system',content:prompt+englishNotes},{role:'user',content}];
 }
 async function checkInstructionScope(n,instruction,signal){
  const format={type:'object',properties:{allowed:{type:'boolean'}},required:['allowed']};
@@ -1040,18 +1042,52 @@ async function buildGrammarWordTable(n,part,mode,signal){
  const properties={index:{type:'integer'},role:{type:'string'},translation:{type:'string'}};
  const items={type:'object',properties,required:Object.keys(properties),additionalProperties:false};
  const schema={type:'object',properties:{rows:{type:'array',items}},required:['rows'],additionalProperties:false};
- const prompt=config.tasks.grammar_words.prompt.replaceAll('{{text_language}}',part.inputLanguage)
+ const prompt=grammarOutputInstruction(part.inputLanguage)+config.tasks.grammar_words.prompt.replaceAll('{{text_language}}',part.inputLanguage)
   .replaceAll('{{app_language}}',part.explanationLanguage);
  const tokens=words.map((word,index)=>({index,word}));
  const content=JSON.stringify({sentence:part.input,tokens,translate:mode.translate});
  let rows;
- await ask(n,'grammar_words',[{role:'system',content:prompt},{role:'user',content}],signal,
-  ()=>{},schema,text=>{rows=grammarWordAnnotations(text,words.length);});
+ await askGrammar(n,part,'grammar_words',[{role:'system',content:prompt},{role:'user',content}],signal,schema,text=>{
+  rows=grammarWordAnnotations(text,words.length);
+  return rows.map(row=>row.role).join('. ');
+ });
  const language=part.inputLanguage;
  const heading=({Russian:['Слово','Роль','Перевод'],Polish:['Słowo','Rola','Tłumaczenie']})[language]||['Word','Role','Translation'];
  const headers=mode.translate?heading:heading.slice(0,2);
  const data=words.map((word,index)=>[word,rows[index].role,...(mode.translate?[rows[index].translation]:[])]);
  return [headers,headers.map(()=> '---'),...data].map(row=>'| '+row.map(tableCell).join(' | ')+' |').join('\n');
+}
+
+function grammarOutputInstruction(language){
+ if(language==='Russian')return 'Пиши весь грамматический разбор и термины по-русски.\n\n';
+ return 'Write all grammatical explanations and terms in '+language+'.\n\n';
+}
+
+class GrammarLanguageError extends Error {}
+async function validateGrammarLanguage(text,language,signal){
+ const prose=text.replace(/\*\*[^*]+\*\*|`[^`]+`/g,' ').trim()||text;
+ const letters=prose.match(/\p{L}/gu)||[];
+ if(!letters.length)return;
+ const script=({Russian:/\p{Script=Cyrillic}/u,Ukrainian:/\p{Script=Cyrillic}/u,Belarusian:/\p{Script=Cyrillic}/u,
+  Chinese:/\p{Script=Han}/u,Japanese:/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+  English:/\p{Script=Latin}/u,Polish:/\p{Script=Latin}/u,German:/\p{Script=Latin}/u,
+  French:/\p{Script=Latin}/u,Spanish:/\p{Script=Latin}/u,Italian:/\p{Script=Latin}/u,Portuguese:/\p{Script=Latin}/u})[language];
+ const invalid=()=>new GrammarLanguageError(libraryText('Модель дала разбор на другом языке.','The model explained the grammar in a different language.'));
+ if(script&&letters.filter(letter=>script.test(letter)).length<=letters.length/2)throw invalid();
+ if(language==='Russian'||letters.length<24)return;
+ const detected=(await identifyLanguage(prose,signal)).replace(/[.!]+$/,'').toLowerCase();
+ if(detected!=='unknown'&&detected!==language.toLowerCase())throw invalid();
+}
+
+async function askGrammar(n,part,task,messages,signal,format,prose=text=>text){
+ const send=prompt=>ask(n,task,[{role:'system',content:prompt},...messages.slice(1)],signal,
+  ()=>{},format,text=>validateGrammarLanguage(prose(text),part.inputLanguage,signal));
+ try{return await send(messages[0].content);}
+ catch(error){
+  if(!(error instanceof GrammarLanguageError))throw error;
+  return send(messages[0].content+'\n\n'+grammarOutputInstruction(part.inputLanguage)+
+   'Double-check the language of every grammatical explanation before returning it.');
+ }
 }
 
 async function buildGrammar(n,signal,active,publish){
@@ -1063,9 +1099,7 @@ async function buildGrammar(n,signal,active,publish){
   const task=part.instruction?.trim()?'grammar_focused':'grammar';
   const mode=wordAnalysisMode(part.instruction);
   const text=mode?await buildGrammarWordTable(n,part,mode,signal):
-   await ask(n,task,grammarMessages(part),signal,value=>{
-    if(active())publish([...results,heading+value].join('\n\n'));
-   });
+   await askGrammar(n,part,task,grammarMessages(part),signal);
   if(!active())return;
   results.push(heading+text);publish(results.join('\n\n'));
  }
