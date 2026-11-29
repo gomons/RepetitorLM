@@ -38,4 +38,19 @@ for (const [button, action] of [[download, 'start'], [cancel, 'cancel']]) {
     }
   });
 }
+const useOllama = document.querySelector('#useOllama');
+useOllama.onclick = async () => {
+  useOllama.disabled = true;
+  try {
+    const response = await fetch('/desktop/backend', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ backend: 'ollama' })
+    });
+    if (!response.ok) throw Error('Could not switch to Ollama.');
+    location.reload();
+  } catch (error) {
+    message.textContent = error.message;
+    message.hidden = false;
+    useOllama.disabled = false;
+  }
+};
 refresh();

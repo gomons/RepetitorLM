@@ -4,6 +4,15 @@ Open RepetitorLM.app on an Apple Silicon Mac. On first launch, choose **Download
 
 The app includes Electron and llama.cpp and runs inference locally. The model lives in `~/.repetitorlm/models`. Workspace data, the dictionary, preferences, and cached answers live in `~/.repetitorlm/profile`.
 
+## Choose an inference engine
+
+In Settings, select **Built-in** to use the bundled llama.cpp engine or
+**Ollama** to use Ollama on this Mac. The Ollama setup screen checks the
+required version and model and shows commands when setup is incomplete.
+You can also select Ollama on first launch before downloading the built-in
+model. Both options run on the same Mac and share the app's dictionary and
+workspace. Answers are cached separately for each engine.
+
 ## Build on macOS
 
 From the repository root, run:

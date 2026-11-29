@@ -1185,6 +1185,40 @@ function openSavedWords(){
 
 }
 const savedWordsButton=button(libraryText('Мои слова','My words'),openSavedWords);savedWordsButton.id='savedWordsButton';document.querySelector('header .toolbar').append(savedWordsButton);
+function desktopSettingsLabels(){
+ return ({
+  Russian:['Движок модели','Встроенный','Проверить снова','Не удалось переключить движок.'],
+  Polish:['Silnik modelu','Wbudowany','Sprawdź ponownie','Nie udało się zmienić silnika.']
+ })[uiLanguage]||['Model engine','Built-in','Check again','Could not switch engines.'];
+}
+function syncDesktopSettings(){
+ const row=$('desktopBackendRow');
+ if(!config?.desktopBackend||row)return;
+ const label=el('label');label.id='desktopBackendRow';
+ const caption=el('span');caption.id='desktopBackendLabel';
+ const select=el('select');select.id='desktopBackendSelect';
+ select.add(new Option('','embedded'));
+ select.add(new Option('Ollama','ollama'));
+ select.value=config.desktopBackend;
+ const notice=el('span','cache-notice');notice.setAttribute('role','status');
+ select.onchange=async()=>{
+  select.disabled=true;
+  notice.textContent='';
+  try{
+   const response=await fetch('/desktop/backend',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({backend:select.value})});
+   if(!response.ok)throw Error();
+   location.reload();
+  }catch{
+   select.value=config.desktopBackend;
+   notice.textContent=desktopSettingsLabels()[3];
+   select.disabled=false;
+  }
+ };
+ label.append(caption,select,notice);
+ cacheControl.before(label);
+ localizeSettings();
+}
 function localizeSettings(){
  const title=({Russian:'Настройки',Polish:'Ustawienia'})[uiLanguage]||'Settings';
  settingsButton.textContent=$('settingsTitle').textContent=title;
@@ -1192,6 +1226,12 @@ function localizeSettings(){
  settingsClose.setAttribute('aria-label',settingsClose.title);
  const label=({Russian:'Очистить кеш',Polish:'Wyczyść pamięć podręczną'})[uiLanguage]||'Clear cache';
  clearCacheButton.textContent=label;
+ const backendSelect=$('desktopBackendSelect');
+ if(backendSelect){
+  const [caption,builtIn]=desktopSettingsLabels();
+  $('desktopBackendLabel').textContent=caption;
+  backendSelect.options[0].text=builtIn;
+ }
 }
 const clearCacheButton=button('',()=>{
  localStorage.removeItem('repetitor.llmResponseCache');
@@ -1276,7 +1316,11 @@ function renderSetupStatus(){
   if(state!=='missing_models')panel.append(el('p','setup-model-heading',copy.models));
   appendCommands(modelCommands);
  }
- panel.append(el('p','setup-reload',copy.reload));
+ if(setupStatus.desktop){
+  const retry=button(desktopSettingsLabels()[2],()=>location.reload());
+  retry.classList.add('setup-reload');
+  panel.append(retry);
+ }else panel.append(el('p','setup-reload',copy.reload));
 }
 async function checkSetup(){
  try{
@@ -1293,6 +1337,7 @@ async function init(){
   const response=await fetch('/config.json');
   if(!response.ok)throw Error('Configuration: HTTP '+response.status);
   config=await response.json();
+  syncDesktopSettings();
   $('appModel').textContent=config.tasks.translation.request?.model||config.defaults.model;
   $('appModel').title=uiLanguage==='Russian'?'Модель перевода':'Translation model';
   for(const task of Object.values(config.tasks)){

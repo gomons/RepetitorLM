@@ -3,6 +3,7 @@ const { spawn } = require('node:child_process');
 const { createWriteStream } = require('node:fs');
 const { mkdir, rename, rm, stat } = require('node:fs/promises');
 const { createServer } = require('node:net');
+const { totalmem } = require('node:os');
 const { dirname, join } = require('node:path');
 const { Transform, Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
@@ -57,6 +58,8 @@ function availablePort() {
   });
 }
 
+const gemma4Sampling = { top_k: 64, top_p: 0.95, min_p: 0, repeat_penalty: 1 };
+
 function createEngine(binary, model) {
   const key = randomBytes(32).toString('hex');
   const headers = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
@@ -64,8 +67,9 @@ function createEngine(binary, model) {
   async function start() {
     const port = await availablePort();
     const address = 'http://127.0.0.1:' + port;
+    const contextSize = totalmem() >= 24 * 1024 ** 3 ? '32768' : '8192';
     const child = spawn(binary, ['--model', model, '--host', '127.0.0.1', '--port', String(port),
-      '--ctx-size', '8192', '--parallel', '1', '--reasoning-budget', '0', '--jinja', '--no-webui'],
+      '--ctx-size', contextSize, '--parallel', '1', '--reasoning-budget', '0', '--jinja', '--no-webui'],
       { cwd: dirname(binary), env: { ...global.process.env, LLAMA_API_KEY: key }, stdio: ['ignore', 'ignore', 'pipe'] });
     process = child;
     let diagnostics = '', failure;
@@ -91,9 +95,12 @@ function createEngine(binary, model) {
     async chat(body, signal) {
       const address = await (starting ??= start().catch(error => { starting = undefined; throw error; }));
       signal.throwIfAborted();
+      const { temperature, num_predict, top_k, top_p, min_p, repeat_penalty } = {
+        ...gemma4Sampling, ...body.options
+      };
       const payload = {
-        messages: body.messages, stream: true, temperature: body.options?.temperature,
-        max_tokens: body.options?.num_predict,
+        messages: body.messages, stream: true, temperature, max_tokens: num_predict,
+        top_k, top_p, min_p, repeat_penalty,
         response_format: body.format && { type: 'json_object', schema: body.format }
       };
       const upstream = await fetch(address + '/v1/chat/completions', {
@@ -140,4 +147,4 @@ async function* translationEvents(body) {
   }
 }
 
-module.exports = { filename, size, downloadModel, modelPresent, createEngine, translationEvents };
+module.exports = { filename, size, downloadModel, modelPresent, createEngine, translationEvents, gemma4Sampling };

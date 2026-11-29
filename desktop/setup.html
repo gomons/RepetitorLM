@@ -10,7 +10,9 @@
     .model-setup h1 { margin-bottom: 1rem; }
     .model-setup .panel { padding: 1.25rem; }
     .model-setup h2 { margin-bottom: .75rem; }
-    .model-setup button { width: fit-content; background: #203541; border: 1px solid #476476; }
+    .model-setup button { width: fit-content; }
+    .model-setup #download { background: #203541; border: 1px solid #476476; }
+    .model-setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     p, progress { margin: 0 0 1rem; }
     progress { display: block; width: 100%; }
     [hidden] { display: none; }
@@ -26,8 +28,11 @@
       <p>The model is saved in <code>~/.repetitorlm/models</code>.</p>
       <progress id="progress" max="100" value="0" aria-label="Download progress" hidden></progress>
       <p id="message" role="status" hidden></p>
-      <button id="download" type="button">Download model</button>
-      <button id="cancel" type="button" hidden>Cancel download</button>
+      <div class="model-setup-actions">
+        <button id="download" type="button">Download model</button>
+        <button id="cancel" type="button" hidden>Cancel download</button>
+        <button id="useOllama" type="button">Use Ollama</button>
+      </div>
     </section>
   </main>
 </body>

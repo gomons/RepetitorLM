@@ -33,7 +33,7 @@ async function build() {
       const name = path.split('/').pop();
       await cp(join(engine, path), join(bundledEngine, name), { dereference: true });
     }
-    for (const name of ['package.json', 'main.cjs', 'inference.cjs', 'setup.html', 'setup.js']) {
+    for (const name of ['package.json', 'main.cjs', 'inference.cjs', 'ollama.cjs', 'setup.html', 'setup.js']) {
       await cp(join(__dirname, name), join(source, name));
     }
     for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.txt', 'licenses']) {
@@ -43,10 +43,6 @@ async function build() {
     const indexPath = join(source, 'web/index.html');
     const index = await readFile(indexPath, 'utf8');
     await writeFile(indexPath, index.replace(/(class="app-version">)[^<]+/, (_, prefix) => prefix + require('./package.json').version));
-    const configPath = join(source, 'web/config.json');
-    const config = JSON.parse(await readFile(configPath, 'utf8'));
-    config.defaults.model = 'Gemma 4 12B IT QAT (GGUF)';
-    await writeFile(configPath, JSON.stringify(config, null, 2));
     await rm(join(source, 'web/debug.html'));
     await rm(join(source, 'web/debug.js'));
     await rm(join(source, 'web/debug.css'));
